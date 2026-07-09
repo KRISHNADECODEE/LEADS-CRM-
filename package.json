@@ -1,0 +1,25 @@
+{
+  "name": "leads-crm",
+  "version": "1.0.0",
+  "description": "Premium local-first Meta Ads CRM",
+  "main": "index.html",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [
+    "crm",
+    "leads",
+    "meta",
+    "facebook"
+  ],
+  "author": "Antigravity",
+  "license": "ISC",
+  "devDependencies": {
+    "vite": "^5.2.0"
+  },
+  "dependencies": {
+    "@insforge/sdk": "^1.4.3"
+  }
+}

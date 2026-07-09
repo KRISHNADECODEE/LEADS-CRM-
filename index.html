@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ApexLeads CRM - Premium Meta Ads Lead Control Center</title>
+  <meta name="description" content="A local-first, highly responsive, premium CRM designed to track, nurture, and optimize leads generated from Facebook and Instagram Meta Ads campaigns.">
+  <link rel="stylesheet" href="styles.css">
+  <!-- Load Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+</head>
+<body>
+
+  <!-- SIDEBAR NAVIGATION -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo-icon">A</div>
+      <h1 class="sidebar-title">ApexLeads CRM</h1>
+    </div>
+    
+    <nav class="sidebar-nav">
+      <a href="#" class="nav-link active" data-view="dashboard" id="nav-btn-dashboard">
+        <i data-lucide="layout-dashboard" style="width: 18px; height: 18px;"></i>
+        Control Center
+      </a>
+      <a href="#" class="nav-link" data-view="board" id="nav-btn-board">
+        <i data-lucide="kanban" style="width: 18px; height: 18px;"></i>
+        Pipeline Board
+      </a>
+      <a href="#" class="nav-link" data-view="grid" id="nav-btn-grid">
+        <i data-lucide="users" style="width: 18px; height: 18px;"></i>
+        Lead Directory
+      </a>
+      <a href="#" class="nav-link" data-view="settings" id="nav-btn-settings">
+        <i data-lucide="settings" style="width: 18px; height: 18px;"></i>
+        CRM Settings
+      </a>
+      
+      <!-- Quick Add CTA -->
+      <button class="btn-primary trigger-add-lead" style="margin-top: 2rem; width: 100%; justify-content: center;" id="sidebar-quick-add-btn">
+        <i data-lucide="plus-circle" style="width: 16px; height: 16px;"></i>
+        Add New Lead
+      </button>
+    </nav>
+    
+    <div class="sidebar-footer">
+      <p>ApexLeads v1.0.0</p>
+      <p style="font-size: 0.7rem; margin-top: 0.25rem;">Local Storage Mode</p>
+    </div>
+  </aside>
+
+  <!-- MAIN WRAPPER -->
+  <div class="main-wrapper">
+    
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <h2 class="topbar-title" id="topbar-page-title">Control Center</h2>
+      </div>
+      
+      <div class="topbar-right">
+        <!-- Live Clock widget -->
+        <div class="clock-widget" id="topbar-clock">
+          <i data-lucide="clock" style="width: 14px; height: 14px;"></i>
+          Loading clock...
+        </div>
+        
+        <button class="btn-secondary" onclick="notificationsManager.testNotification()" id="topbar-test-notification-btn" title="Send a test notification">
+          <i data-lucide="bell" style="width: 16px; height: 16px;"></i>
+          Test Alerts
+        </button>
+      </div>
+    </header>
+
+    <!-- VIEW PANEL 1: DASHBOARD (CONTROL CENTER) -->
+    <main class="content-panel active" id="dashboard-panel">
+      <div class="panel-header">
+        <div>
+          <h3 class="panel-headline">Dashboard Overview</h3>
+          <p class="panel-description">Review lead conversion metrics and Meta Ads campaign metrics.</p>
+        </div>
+      </div>
+      
+      <!-- KPI Metric Cards Grid -->
+      <section class="kpi-grid" aria-label="Key Performance Indicators">
+        <div class="kpi-card" id="kpi-card-total">
+          <div class="kpi-icon blue">
+            <i data-lucide="users" style="width: 24px; height: 24px;"></i>
+          </div>
+          <div class="kpi-info">
+            <span class="kpi-label">Total Leads</span>
+            <span class="kpi-value" id="kpi-total-leads">0</span>
+          </div>
+        </div>
+        
+        <div class="kpi-card" id="kpi-card-conversion">
+          <div class="kpi-icon emerald">
+            <i data-lucide="trending-up" style="width: 24px; height: 24px;"></i>
+          </div>
+          <div class="kpi-info">
+            <span class="kpi-label">Conversion Rate</span>
+            <span class="kpi-value" id="kpi-conversion-rate">0%</span>
+          </div>
+        </div>
+        
+        <div class="kpi-card" id="kpi-card-value">
+          <div class="kpi-icon purple">
+            <i data-lucide="dollar-sign" style="width: 24px; height: 24px;"></i>
+          </div>
+          <div class="kpi-info">
+            <span class="kpi-label">Deal Pipeline Value</span>
+            <span class="kpi-value" id="kpi-total-value">$0</span>
+          </div>
+        </div>
+        
+        <div class="kpi-card" id="kpi-card-overdue">
+          <div class="kpi-icon amber">
+            <i data-lucide="phone-call" style="width: 24px; height: 24px;"></i>
+          </div>
+          <div class="kpi-info">
+            <span class="kpi-label">Overdue Followups</span>
+            <span class="kpi-value" id="kpi-overdue-followups">0</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Charts & Alerts Grid -->
+      <div class="dashboard-grid">
+        <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+          <!-- Lead volume line graph -->
+          <div class="chart-card">
+            <div class="chart-title">
+              <i data-lucide="trending-up" style="width: 16px; height: 16px; color: var(--accent-indigo);"></i>
+              7-Day Lead Volume Trend
+            </div>
+            <div class="chart-body" id="chart-lead-volume"></div>
+          </div>
+          
+          <!-- Campaign value bar chart -->
+          <div class="chart-card">
+            <div class="chart-title">
+              <i data-lucide="bar-chart-3" style="width: 16px; height: 16px; color: var(--accent-blue);"></i>
+              Top Campaigns by Revenue Potential (₹)
+            </div>
+            <div class="chart-body" id="chart-campaign-performance"></div>
+          </div>
+        </div>
+        
+        <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+          <!-- Funnel chart -->
+          <div class="chart-card">
+            <div class="chart-title">
+              <i data-lucide="filter" style="width: 16px; height: 16px; color: var(--accent-emerald);"></i>
+              Pipeline Funnel Conversion
+            </div>
+            <div class="chart-body" id="chart-pipeline-funnel"></div>
+          </div>
+          
+          <!-- Scheduled Follow-ups alerts -->
+          <div class="followups-card">
+            <div class="chart-title">
+              <i data-lucide="calendar" style="width: 16px; height: 16px; color: var(--accent-amber);"></i>
+              Follow-up Action Queue
+            </div>
+            <div class="followups-list" id="dashboard-followups-list">
+              <!-- Dynamically populated -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- VIEW PANEL 2: KANBAN BOARD -->
+    <main class="content-panel" id="board-panel">
+      <div class="panel-header">
+        <div>
+          <h3 class="panel-headline">Lead Pipeline Stages</h3>
+          <p class="panel-description">Drag and drop cards to change status, or log interactive follow-up results.</p>
+        </div>
+      </div>
+      
+      <!-- Columns load dynamically here -->
+      <section class="board-container" id="board-container" aria-label="Kanban Boards"></section>
+    </main>
+
+    <!-- VIEW PANEL 3: LEAD DIRECTORY GRID -->
+    <main class="content-panel" id="grid-panel">
+      <div class="panel-header">
+        <div>
+          <h3 class="panel-headline">Lead Directory</h3>
+          <p class="panel-description">Search, sort, filter, and modify your Meta Ads lead records.</p>
+        </div>
+      </div>
+      
+      <!-- Filters Panel -->
+      <section class="filter-bar" aria-label="Lead Filters">
+        <div class="search-wrapper">
+          <i data-lucide="search" class="search-icon" style="width: 16px; height: 16px;"></i>
+          <input type="text" class="search-input" id="grid-search" placeholder="Search by name, campaign, phone...">
+        </div>
+        
+        <div class="filter-group">
+          <label class="form-label" style="margin-bottom:0;" for="grid-filter-status">Status:</label>
+          <select class="filter-select" id="grid-filter-status">
+            <option value="all">All Statuses</option>
+            <!-- Loaded dynamically -->
+          </select>
+        </div>
+        
+        <div class="filter-group">
+          <label class="form-label" style="margin-bottom:0;" for="grid-filter-platform">Source:</label>
+          <select class="filter-select" id="grid-filter-platform">
+            <option value="all">All Platforms</option>
+            <option value="Facebook">Facebook</option>
+            <option value="Instagram">Instagram</option>
+            <option value="Messenger">Messenger</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        
+        <div class="filter-group">
+          <label class="form-label" style="margin-bottom:0;" for="grid-filter-location">Location:</label>
+          <select class="filter-select" id="grid-filter-location">
+            <option value="all">All Locations</option>
+            <!-- Loaded dynamically -->
+          </select>
+        </div>
+      </section>
+      
+      <!-- Leads Table -->
+      <section class="table-wrapper">
+        <table class="leads-table" id="leads-grid-table">
+          <thead>
+            <tr>
+              <th onclick="app.sortGrid('name')" style="cursor: pointer;">Name <i data-lucide="arrow-up-down" style="width: 12px; height: 12px; display:inline-block; margin-left: 2px;"></i></th>
+              <th>Contact Info</th>
+              <th>Source / Campaign</th>
+              <th onclick="app.sortGrid('location')" style="cursor: pointer;">Location <i data-lucide="arrow-up-down" style="width: 12px; height: 12px; display:inline-block; margin-left: 2px;"></i></th>
+              <th>Status</th>
+              <th onclick="app.sortGrid('budget')" style="cursor: pointer;">Budget / Value <i data-lucide="arrow-up-down" style="width: 12px; height: 12px; display:inline-block; margin-left: 2px;"></i></th>
+              <th onclick="app.sortGrid('dateCreated')" style="cursor: pointer;">Date Added <i data-lucide="arrow-up-down" style="width: 12px; height: 12px; display:inline-block; margin-left: 2px;"></i></th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="leads-grid-tbody">
+            <!-- Dynamically populated -->
+          </tbody>
+        </table>
+      </section>
+    </main>
+
+    <!-- VIEW PANEL 4: SETTINGS -->
+    <main class="content-panel" id="settings-panel">
+      <div class="panel-header">
+        <div>
+          <h3 class="panel-headline">CRM Preferences</h3>
+          <p class="panel-description">Customize lead statuses, configure custom data fields, and perform data backups.</p>
+        </div>
+      </div>
+      
+      <!-- Stage Customizer Segment -->
+      <section class="settings-section">
+        <h4 class="settings-section-title">Pipeline Stages Manager</h4>
+        <p class="settings-section-description">Define stages representing your sales funnel. Drag cards in the board view to move them between these stages.</p>
+        
+        <div class="stage-manager-list" id="settings-stage-list">
+          <!-- Loaded dynamically -->
+        </div>
+        
+        <!-- Add pipeline stage form -->
+        <form class="stage-add-form" id="settings-add-stage-form">
+          <input class="form-input" type="text" id="new-stage-name" placeholder="Stage Name (e.g. Call Back)" required style="max-width: 250px;">
+          <input class="form-input" type="color" id="new-stage-color" value="#3b82f6" style="width: 45px; padding:0.25rem; height:38px; cursor:pointer;">
+          <button class="btn-primary" type="submit" id="settings-add-stage-btn">
+            <i data-lucide="plus" style="width: 14px; height: 14px;"></i> Add Stage
+          </button>
+        </form>
+      </section>
+
+      <!-- Custom Info Fields Segment -->
+      <section class="settings-section">
+        <h4 class="settings-section-title">Dynamic Lead Fields</h4>
+        <p class="settings-section-description">Create custom text fields to collect extra data parameters on your lead form (e.g., Preferred Property, Buying Window).</p>
+        
+        <div class="fields-manager-list" id="settings-fields-list">
+          <!-- Loaded dynamically -->
+        </div>
+        
+        <form class="stage-add-form" id="settings-add-field-form">
+          <input class="form-input" type="text" id="new-field-name" placeholder="Field Label Name" required style="max-width: 250px;">
+          <button class="btn-primary" type="submit" id="settings-add-field-btn">
+            <i data-lucide="plus" style="width: 14px; height: 14px;"></i> Add Field
+          </button>
+        </form>
+      </section>
+
+      <!-- Database Backups Manager -->
+      <section class="settings-section">
+        <h4 class="settings-section-title">Data Backup & Recovery</h4>
+        <p class="settings-section-description">All data is kept in your browser storage. Download JSON backups to prevent database loss, or import logs to sync devices.</p>
+        
+        <div class="backup-actions">
+          <button class="btn-secondary" onclick="app.exportBackup()" id="settings-backup-btn">
+            <i data-lucide="download" style="width: 16px; height: 16px;"></i> Download Backup (JSON)
+          </button>
+          
+          <label class="btn-secondary" style="cursor: pointer; display: inline-flex; align-items: center;" id="settings-restore-label">
+            <i data-lucide="upload" style="width: 16px; height: 16px;"></i> Import / Restore Backup
+            <input type="file" id="settings-restore-file" accept=".json" style="display: none;" onchange="app.importBackup(event)">
+          </label>
+        </div>
+      </section>
+    </main>
+
+  </div>
+
+  <!-- DIALOG MODAL 1: ADD OR EDIT LEAD DETAIL RECORD -->
+  <div class="modal-overlay" id="lead-edit-modal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <h3 class="modal-title" id="lead-modal-title">Add New Lead</h3>
+        <button class="btn-close btn-modal-close" aria-label="Close modal">
+          <i data-lucide="x" style="width: 16px; height: 16px;"></i>
+        </button>
+      </div>
+      
+      <form id="lead-edit-form">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-group full-width">
+              <label class="form-label" for="lead-form-name">Lead Name *</label>
+              <input class="form-input" type="text" id="lead-form-name" placeholder="Enter contact full name" required>
+            </div>
+            
+            <div class="form-group">
+              <label class="form-label" for="lead-form-email">Email Address</label>
+              <input class="form-input" type="email" id="lead-form-email" placeholder="example@email.com">
+            </div>
+            
+            <div class="form-group">
+              <label class="form-label" for="lead-form-phone">Phone Number</label>
+              <input class="form-input" type="tel" id="lead-form-phone" placeholder="+1 (555) 000-0000">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="lead-form-location">Interested Location</label>
+              <input class="form-input" type="text" id="lead-form-location" placeholder="City or region name">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="lead-form-budget">Lead Value / Budget (₹)</label>
+              <input class="form-input" type="number" id="lead-form-budget" placeholder="1000" min="0">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="lead-form-campaign">Meta Campaign Name</label>
+              <input class="form-input" type="text" id="lead-form-campaign" placeholder="e.g. Summer Promo Leads">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="lead-form-platform">Source Platform</label>
+              <select class="form-select" id="lead-form-platform">
+                <option value="Facebook">Facebook</option>
+                <option value="Instagram">Instagram</option>
+                <option value="Messenger">Messenger</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="lead-form-status">Pipeline Status</label>
+              <select class="form-select" id="lead-form-status">
+                <!-- Dynamically loaded -->
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="lead-form-followup">Next Follow-up Date/Time</label>
+              <input class="form-input" type="datetime-local" id="lead-form-followup">
+            </div>
+
+            <div class="form-group full-width">
+              <label class="form-label" for="lead-form-notes">Interaction Notes / Feedback</label>
+              <textarea class="form-textarea" id="lead-form-notes" placeholder="Enter follow up details, feedback, or lead background notes..."></textarea>
+            </div>
+          </div>
+
+          <!-- Dynamic custom fields container -->
+          <div class="form-grid" id="lead-form-custom-fields-container">
+            <!-- Rendered by JS -->
+          </div>
+
+          <!-- History logs container (Only displayed in Edit Mode) -->
+          <div class="history-section" id="lead-modal-history-section" style="display: none;">
+            <h4 class="history-title">Lead Activity History</h4>
+            <div class="history-list" id="lead-modal-history-list">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+        
+        <div class="modal-footer">
+          <button class="btn-secondary btn-modal-close" type="button" id="lead-form-cancel-btn">Cancel</button>
+          <button class="btn-primary" type="submit" id="lead-form-save-btn">Save Lead</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- DIALOG MODAL 2: QUICK FOLLOW-UP ACTION LOGGER -->
+  <div class="modal-overlay" id="log-followup-modal">
+    <div class="modal-container" style="max-width: 450px;">
+      <div class="modal-header">
+        <h3 class="modal-title">Log Follow-up: <span id="log-followup-lead-name">Lead Name</span></h3>
+        <button class="btn-close btn-modal-close" aria-label="Close modal">
+          <i data-lucide="x" style="width: 16px; height: 16px;"></i>
+        </button>
+      </div>
+      
+      <form id="log-followup-form">
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label" for="log-followup-notes">Interaction Outcome *</label>
+            <textarea class="form-textarea" id="log-followup-notes" placeholder="e.g. Called lead. Said to phone back next Monday to schedule presentation." required></textarea>
+          </div>
+
+          <div class="form-grid" style="margin-top: 1rem;">
+            <div class="form-group">
+              <label class="form-label" for="log-followup-status">Update Status</label>
+              <select class="form-select" id="log-followup-status">
+                <!-- Dynamically loaded -->
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="log-followup-next-date">Next Follow-up Date/Time</label>
+              <input class="form-input" type="datetime-local" id="log-followup-next-date">
+            </div>
+          </div>
+        </div>
+        
+        <div class="modal-footer">
+          <button class="btn-secondary btn-modal-close" type="button">Cancel</button>
+          <button class="btn-primary" type="submit" id="log-followup-submit-btn">Log Interaction</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Load Lucide SVG Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- Load Custom JS Modules -->
+  <script src="js/notifications.js"></script>
+  <script src="js/charts.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
