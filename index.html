@@ -61,9 +61,9 @@
       
       <div class="topbar-right">
         <!-- Live Clock widget -->
-        <div class="clock-widget" id="topbar-clock">
+        <div class="clock-widget">
           <i data-lucide="clock" style="width: 14px; height: 14px;"></i>
-          Loading clock...
+          <span id="topbar-clock-time">Loading clock...</span>
         </div>
         
         <button class="btn-secondary" onclick="notificationsManager.testNotification()" id="topbar-test-notification-btn" title="Send a test notification">
@@ -452,8 +452,8 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   
   <!-- Load Custom JS Modules -->
-  <script src="js/notifications.js"></script>
-  <script src="js/charts.js"></script>
+  <script type="module" src="js/notifications.js"></script>
+  <script type="module" src="js/charts.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

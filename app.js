@@ -98,6 +98,7 @@ class CRMApp {
     };
     this.currentView = 'dashboard';
     this.activeLeadForModal = null;
+    this.isSaving = false;
     
     // Sort configurations for grid
     this.gridSortField = 'dateCreated';
@@ -209,10 +210,6 @@ class CRMApp {
       // Fetch leads
       const { data: leadsData } = await insforge.database.from('leads').select('*');
 
-      // Fetch history logs
-      const { data: historyData } = await insforge.database.from('history_logs').select('*');
-      const historyLogs = historyData || [];
-
       // Map DB snake_case structure to client UI camelCase
       this.database.leads = (leadsData || []).map(l => ({
         id: l.id,
@@ -227,15 +224,7 @@ class CRMApp {
         dateCreated: l.date_created,
         nextFollowUp: l.next_follow_up,
         notes: l.notes,
-        customFields: l.custom_fields || {},
-        history: historyLogs
-          .filter(h => h.lead_id === l.id)
-          .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
-          .map(h => ({
-            timestamp: h.timestamp,
-            type: h.type,
-            note: h.note
-          }))
+        customFields: l.custom_fields || {}
       }));
 
     } catch (e) {
@@ -245,13 +234,12 @@ class CRMApp {
 
   // Visual clock widget in header
   startClock() {
-    const clockEl = document.getElementById('topbar-clock');
-    if (!clockEl) return;
+    const clockTimeEl = document.getElementById('topbar-clock-time');
+    if (!clockTimeEl) return;
     
     const updateTime = () => {
       const now = new Date();
-      clockEl.innerHTML = `<i data-lucide="clock" style="width: 14px; height: 14px;"></i> ${now.toLocaleDateString()} &bull; ${now.toLocaleTimeString(undefined, {hour: '2-digit', minute:'2-digit'})}`;
-      if (window.lucide) window.lucide.createIcons();
+      clockTimeEl.textContent = `${now.toLocaleDateString()} \u2022 ${now.toLocaleTimeString(undefined, {hour: '2-digit', minute:'2-digit'})}`;
     };
     updateTime();
     setInterval(updateTime, 1000);
@@ -642,32 +630,39 @@ class CRMApp {
     if (!lead) return;
 
     if (lead.status !== targetStageId) {
-      const oldStage = this.database.stages.find(s => s.id === lead.status);
-      const newStage = this.database.stages.find(s => s.id === targetStageId);
-      
-      const { error: updErr } = await insforge.database
-        .from('leads')
-        .update({ status: targetStageId })
-        .eq('id', leadId);
+      if (this.isSaving) return;
+      this.isSaving = true;
 
-      if (updErr) {
-        alert('Failed to update lead status: ' + updErr.message);
-        return;
+      try {
+        const oldStage = this.database.stages.find(s => s.id === lead.status);
+        const newStage = this.database.stages.find(s => s.id === targetStageId);
+        
+        const { error: updErr } = await insforge.database
+          .from('leads')
+          .update({ status: targetStageId })
+          .eq('id', leadId);
+
+        if (updErr) throw updErr;
+
+        // Log movement to history
+        const logEntry = {
+          id: 'hist-' + Math.random().toString(36).substr(2, 9) + '-' + Date.now(),
+          lead_id: leadId,
+          timestamp: new Date().toISOString(),
+          type: 'system',
+          note: `Moved from ${oldStage ? oldStage.name : 'Unknown'} to ${newStage ? newStage.name : 'Unknown'}.`
+        };
+
+        await insforge.database.from('history_logs').insert([logEntry]);
+        
+        await this.initDatabase();
+        this.refreshCurrentView();
+      } catch (e) {
+        console.error(e);
+        alert('Failed to update lead status: ' + e.message);
+      } finally {
+        this.isSaving = false;
       }
-
-      // Log movement to history
-      const logEntry = {
-        id: 'hist-' + Math.random().toString(36).substr(2, 9) + '-' + Date.now(),
-        lead_id: leadId,
-        timestamp: new Date().toISOString(),
-        type: 'system',
-        note: `Moved from ${oldStage ? oldStage.name : 'Unknown'} to ${newStage ? newStage.name : 'Unknown'}.`
-      };
-
-      await insforge.database.from('history_logs').insert([logEntry]);
-      
-      await this.initDatabase();
-      this.refreshCurrentView();
     }
   }
 
@@ -870,7 +865,7 @@ class CRMApp {
       });
 
       document.getElementById('lead-modal-history-section').style.display = 'block';
-      this.renderModalHistoryList(lead);
+      this.renderModalHistoryList(lead.id);
     } else {
       this.activeLeadForModal = null;
       titleEl.innerText = 'Add New Lead';
@@ -902,26 +897,39 @@ class CRMApp {
     `).join('');
   }
 
-  renderModalHistoryList(lead) {
+  async renderModalHistoryList(leadId) {
     const container = document.getElementById('lead-modal-history-list');
     if (!container) return;
 
-    if (!lead.history || lead.history.length === 0) {
-      container.innerHTML = '<div style="font-size:0.8rem; color:var(--text-muted);">No activity recorded.</div>';
-      return;
-    }
+    container.innerHTML = '<div style="font-size:0.8rem; color:var(--text-muted);">Loading activity...</div>';
 
-    const sortedHistory = [...lead.history].sort((a,b) => new Date(b.timestamp) - new Date(a.timestamp));
+    try {
+      const { data: historyData, error } = await insforge.database
+        .from('history_logs')
+        .select('*')
+        .eq('lead_id', leadId)
+        .order('timestamp', { ascending: false });
 
-    container.innerHTML = sortedHistory.map(log => `
-      <div class="history-item">
-        <div class="history-item-meta">
-          <span>${log.type === 'system' ? '⚙️ System' : '💬 Interaction'}</span>
-          <span>${new Date(log.timestamp).toLocaleString()}</span>
+      if (error) throw error;
+
+      if (!historyData || historyData.length === 0) {
+        container.innerHTML = '<div style="font-size:0.8rem; color:var(--text-muted);">No activity recorded.</div>';
+        return;
+      }
+
+      container.innerHTML = historyData.map(log => `
+        <div class="history-item">
+          <div class="history-item-meta">
+            <span>${log.type === 'system' ? '\u2699\ufe0f System' : '\ud83d\udcac Interaction'}</span>
+            <span>${new Date(log.timestamp).toLocaleString()}</span>
+          </div>
+          <div class="history-item-content">${log.note}</div>
         </div>
-        <div class="history-item-content">${log.note}</div>
-      </div>
-    `).join('');
+      `).join('');
+    } catch (e) {
+      console.error(e);
+      container.innerHTML = '<div style="font-size:0.8rem; color:var(--text-danger);">Failed to load activity log.</div>';
+    }
   }
 
   // Save the lead form data to InsForge
@@ -930,6 +938,15 @@ class CRMApp {
     if (!name) {
       alert('Lead Name is required!');
       return;
+    }
+
+    if (this.isSaving) return;
+    this.isSaving = true;
+
+    const saveBtn = document.getElementById('lead-form-save-btn');
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.innerText = 'Saving...';
     }
 
     const email = document.getElementById('lead-form-email').value.trim();
@@ -1052,13 +1069,20 @@ class CRMApp {
         await insforge.database.from('history_logs').insert(historyLogs);
       }
 
-      await this.initDatabase();
       this.closeAllModals();
+
+      await this.initDatabase();
       this.refreshCurrentView();
 
     } catch (e) {
       console.error(e);
       alert('Error saving lead: ' + e.message);
+    } finally {
+      this.isSaving = false;
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.innerText = 'Save Lead';
+      }
     }
   }
 
@@ -1067,8 +1091,11 @@ class CRMApp {
     const lead = this.database.leads.find(l => l.id === leadId);
     if (!lead) return;
 
-    if (confirm(`Are you sure you want to permanently delete lead: "${lead.name}"?`)) {
-      try {
+    if (this.isSaving) return;
+    this.isSaving = true;
+
+    try {
+      if (confirm(`Are you sure you want to permanently delete lead: "${lead.name}"?`)) {
         const { error } = await insforge.database
           .from('leads')
           .delete()
@@ -1078,10 +1105,14 @@ class CRMApp {
 
         await this.initDatabase();
         this.refreshCurrentView();
-      } catch (e) {
-        console.error(e);
-        alert('Failed to delete lead: ' + e.message);
       }
+    } catch (e) {
+      console.error(e);
+      alert('Failed to delete lead: ' + e.message);
+    } finally {
+      setTimeout(() => {
+        this.isSaving = false;
+      }, 300);
     }
   }
 
@@ -1126,6 +1157,15 @@ class CRMApp {
     if (!noteText) {
       alert('Please enter some follow-up notes/outcome details!');
       return;
+    }
+
+    if (this.isSaving) return;
+    this.isSaving = true;
+
+    const saveBtn = document.getElementById('log-followup-submit-btn');
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.innerText = 'Logging...';
     }
 
     try {
@@ -1173,13 +1213,20 @@ class CRMApp {
 
       await insforge.database.from('history_logs').insert(historyLogs);
 
-      await this.initDatabase();
       this.closeAllModals();
+
+      await this.initDatabase();
       this.refreshCurrentView();
 
     } catch (e) {
       console.error(e);
       alert('Failed to log follow-up: ' + e.message);
+    } finally {
+      this.isSaving = false;
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.innerText = 'Log Interaction';
+      }
     }
   }
 
@@ -1235,6 +1282,9 @@ class CRMApp {
     const targetIdx = index + direction;
     if (targetIdx < 0 || targetIdx >= this.database.stages.length) return;
 
+    if (this.isSaving) return;
+    this.isSaving = true;
+
     const currentStage = this.database.stages[index];
     const targetStage = this.database.stages[targetIdx];
 
@@ -1257,6 +1307,8 @@ class CRMApp {
     } catch (e) {
       console.error(e);
       alert('Failed to re-order stages.');
+    } finally {
+      this.isSaving = false;
     }
   }
 
@@ -1272,6 +1324,16 @@ class CRMApp {
     if (!name) {
       alert('Please enter a stage name.');
       return;
+    }
+
+    if (this.isSaving) return;
+    this.isSaving = true;
+
+    const saveBtn = document.getElementById('settings-add-stage-btn');
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.innerHTML = '<i data-lucide="plus" style="width: 14px; height: 14px;"></i> Adding...';
+      if (window.lucide) window.lucide.createIcons();
     }
 
     try {
@@ -1295,6 +1357,13 @@ class CRMApp {
     } catch (e) {
       console.error(e);
       alert('Failed to add pipeline stage: ' + e.message);
+    } finally {
+      this.isSaving = false;
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = '<i data-lucide="plus" style="width: 14px; height: 14px;"></i> Add Stage';
+        if (window.lucide) window.lucide.createIcons();
+      }
     }
   }
 
@@ -1309,6 +1378,10 @@ class CRMApp {
     }
 
     const count = this.database.leads.filter(l => l.status === stageId).length;
+
+    if (this.isSaving) return;
+    this.isSaving = true;
+
     try {
       if (count > 0) {
         const fallbackStage = this.database.stages.find(s => s.id !== stageId);
@@ -1352,6 +1425,10 @@ class CRMApp {
     } catch (e) {
       console.error(e);
       alert('Failed to delete stage: ' + e.message);
+    } finally {
+      setTimeout(() => {
+        this.isSaving = false;
+      }, 300);
     }
   }
 
@@ -1369,6 +1446,16 @@ class CRMApp {
     if (this.database.customFields.some(f => f.name.toLowerCase() === name.toLowerCase())) {
       alert('A field with this name already exists.');
       return;
+    }
+
+    if (this.isSaving) return;
+    this.isSaving = true;
+
+    const saveBtn = document.getElementById('settings-add-field-btn');
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.innerHTML = '<i data-lucide="plus" style="width: 14px; height: 14px;"></i> Adding...';
+      if (window.lucide) window.lucide.createIcons();
     }
 
     try {
@@ -1391,6 +1478,13 @@ class CRMApp {
     } catch (e) {
       console.error(e);
       alert('Failed to create field: ' + e.message);
+    } finally {
+      this.isSaving = false;
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = '<i data-lucide="plus" style="width: 14px; height: 14px;"></i> Add Field';
+        if (window.lucide) window.lucide.createIcons();
+      }
     }
   }
 
@@ -1399,8 +1493,11 @@ class CRMApp {
     const field = this.database.customFields.find(f => f.id === fieldId);
     if (!field) return;
 
-    if (confirm(`Are you sure you want to delete custom field "${field.name}"? Existing data entered under this field on your leads will not be visible.`)) {
-      try {
+    if (this.isSaving) return;
+    this.isSaving = true;
+
+    try {
+      if (confirm(`Are you sure you want to delete custom field "${field.name}"? Existing data entered under this field on your leads will not be visible.`)) {
         const { error } = await insforge.database
           .from('custom_fields')
           .delete()
@@ -1411,10 +1508,14 @@ class CRMApp {
         await this.initDatabase();
         this.renderSettings();
         if (window.lucide) window.lucide.createIcons();
-      } catch (e) {
-        console.error(e);
-        alert('Failed to delete field: ' + e.message);
       }
+    } catch (e) {
+      console.error(e);
+      alert('Failed to delete field: ' + e.message);
+    } finally {
+      setTimeout(() => {
+        this.isSaving = false;
+      }, 300);
     }
   }
 
@@ -1436,6 +1537,21 @@ class CRMApp {
   async importBackup(event) {
     const file = event.target.files[0];
     if (!file) return;
+
+    if (this.isSaving) {
+      alert('Another operation is currently in progress. Please try again in a moment.');
+      event.target.value = '';
+      return;
+    }
+    this.isSaving = true;
+
+    const restoreLabel = document.getElementById('settings-restore-label');
+    let originalLabelHtml = '';
+    if (restoreLabel) {
+      originalLabelHtml = restoreLabel.innerHTML;
+      restoreLabel.innerHTML = '<i data-lucide="loader" class="animate-spin" style="width: 16px; height: 16px;"></i> Restoring Backup...';
+      if (window.lucide) window.lucide.createIcons();
+    }
 
     const reader = new FileReader();
     reader.onload = async (e) => {
@@ -1524,6 +1640,14 @@ class CRMApp {
       } catch (err) {
         console.error(err);
         alert('Failed to parse and upload backup JSON: ' + err.message);
+      } finally {
+        setTimeout(() => {
+          this.isSaving = false;
+        }, 300);
+        if (restoreLabel && originalLabelHtml) {
+          restoreLabel.innerHTML = originalLabelHtml;
+          if (window.lucide) window.lucide.createIcons();
+        }
       }
       
       event.target.value = '';
