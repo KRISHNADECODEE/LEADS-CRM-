@@ -227,6 +227,28 @@ class CRMApp {
         customFields: l.custom_fields || {}
       }));
 
+      // Fetch WhatsApp templates
+      try {
+        const { data: templatesData, error: templatesError } = await insforge.database
+          .from('whatsapp_templates')
+          .select('*');
+        if (templatesError) throw templatesError;
+        this.database.whatsappTemplates = templatesData || [];
+      } catch (err) {
+        console.warn('Postgres whatsapp_templates table not available, using local storage fallback:', err.message);
+        const localTemplates = localStorage.getItem('crm_whatsapp_templates');
+        if (localTemplates) {
+          this.database.whatsappTemplates = JSON.parse(localTemplates);
+        } else {
+          // Seed default templates locally
+          this.database.whatsappTemplates = [
+            { id: 'wt-1', name: 'Greeting Template', template_text: 'Hello {Name}, thank you for your interest in our {Campaign} campaign. We will get in touch with you shortly.' },
+            { id: 'wt-2', name: 'Follow-up Check-in', template_text: 'Hi {Name}, just following up on our previous discussion. Let us know when is a good time to connect.' }
+          ];
+          localStorage.setItem('crm_whatsapp_templates', JSON.stringify(this.database.whatsappTemplates));
+        }
+      }
+
     } catch (e) {
       console.error('Failed to sync database state with InsForge:', e);
     }
@@ -324,6 +346,40 @@ class CRMApp {
       fieldForm.addEventListener('submit', (e) => {
         e.preventDefault();
         this.addCustomField();
+      });
+    }
+
+    // WhatsApp Send Form Submit (Send & Log)
+    const whatsappForm = document.getElementById('whatsapp-send-form');
+    if (whatsappForm) {
+      whatsappForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        this.triggerWhatsAppMessage(true);
+      });
+    }
+
+    // WhatsApp Send Only Button
+    const whatsappSendOnlyBtn = document.getElementById('whatsapp-send-only-btn');
+    if (whatsappSendOnlyBtn) {
+      whatsappSendOnlyBtn.addEventListener('click', () => {
+        this.triggerWhatsAppMessage(false);
+      });
+    }
+
+    // WhatsApp Template Selection Change
+    const whatsappTemplateSelect = document.getElementById('whatsapp-template-select');
+    if (whatsappTemplateSelect) {
+      whatsappTemplateSelect.addEventListener('change', () => {
+        this.updateWhatsAppMessagePreview();
+      });
+    }
+
+    // WhatsApp settings Template Add Form submit
+    const whatsappTemplateForm = document.getElementById('settings-add-whatsapp-template-form');
+    if (whatsappTemplateForm) {
+      whatsappTemplateForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        this.addWhatsappTemplate();
       });
     }
 
@@ -584,6 +640,9 @@ class CRMApp {
           <div class="lead-card-header">
             <div class="lead-card-name">${lead.name}</div>
             <div class="action-menu">
+              <button class="btn-icon whatsapp-btn" onclick="app.openWhatsappModal('${lead.id}')" title="WhatsApp Follow-up">
+                <i data-lucide="message-square" style="width: 14px; height: 14px;"></i>
+              </button>
               <button class="btn-icon" onclick="app.openFollowupLogModal('${lead.id}')" title="Log Follow-up">
                 <i data-lucide="check-square" style="width: 14px; height: 14px;"></i>
               </button>
@@ -788,6 +847,9 @@ class CRMApp {
           </td>
           <td>
             <div class="action-menu">
+              <button class="btn-icon whatsapp-btn" onclick="app.openWhatsappModal('${lead.id}')" title="WhatsApp Follow-up">
+                <i data-lucide="message-square" style="width: 14px; height: 14px;"></i>
+              </button>
               <button class="btn-icon" onclick="app.openFollowupLogModal('${lead.id}')" title="Log Follow-up Interaction">
                 <i data-lucide="check-square" style="width: 14px; height: 14px;"></i>
               </button>
@@ -1275,6 +1337,29 @@ class CRMApp {
         `).join('');
       }
     }
+
+    const templatesList = document.getElementById('settings-whatsapp-templates-list');
+    if (templatesList) {
+      if (!this.database.whatsappTemplates || this.database.whatsappTemplates.length === 0) {
+        templatesList.innerHTML = `
+          <div style="text-align: center; padding: 2rem; color: var(--text-muted); font-size: 0.85rem; border: 1px dashed var(--border-color); border-radius: var(--radius-md);">
+            No WhatsApp templates defined. Add one below.
+          </div>
+        `;
+      } else {
+        templatesList.innerHTML = this.database.whatsappTemplates.map(template => `
+          <div class="field-manager-card" style="display:flex; flex-direction:column; gap:0.5rem; align-items:stretch; padding:1rem; border:1px solid var(--border-color); border-radius:var(--radius-md); background-color:var(--bg-secondary);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="field-name" style="font-weight:600;">${template.name}</span>
+              <button class="btn-danger" style="padding: 0.35rem 0.75rem; font-size:0.8rem; width:fit-content;" onclick="app.deleteWhatsappTemplate('${template.id}')">
+                <i data-lucide="trash-2" style="width: 12px; height: 12px;"></i> Delete
+              </button>
+            </div>
+            <div style="font-size:0.8rem; color:var(--text-secondary); background:var(--bg-primary); padding:0.5rem 0.75rem; border-radius:var(--radius-sm); white-space:pre-wrap; border:1px solid var(--border-color);">${template.template_text}</div>
+          </div>
+        `).join('');
+      }
+    }
   }
 
   // Move stage order in InsForge
@@ -1566,6 +1651,11 @@ class CRMApp {
             await insforge.database.from('leads').delete().neq('id', '');
             await insforge.database.from('stages').delete().neq('id', '');
             await insforge.database.from('custom_fields').delete().neq('id', '');
+            try {
+              await insforge.database.from('whatsapp_templates').delete().neq('id', '');
+            } catch (e) {
+              console.warn('Postgres delete of whatsapp_templates skipped:', e.message);
+            }
 
             // 2. Insert backup stages
             const stagesToInsert = importedData.stages.map((s, idx) => ({
@@ -1630,6 +1720,24 @@ class CRMApp {
               }
             }
 
+            // 6. Insert backup WhatsApp templates
+            if (Array.isArray(importedData.whatsappTemplates) && importedData.whatsappTemplates.length > 0) {
+              try {
+                const templatesToInsert = importedData.whatsappTemplates.map(t => ({
+                  id: t.id,
+                  name: t.name,
+                  template_text: t.template_text
+                }));
+                const { error: errWt } = await insforge.database.from('whatsapp_templates').insert(templatesToInsert);
+                if (errWt) throw errWt;
+              } catch (e) {
+                console.warn('Postgres restore of whatsapp_templates failed, using local storage fallback:', e.message);
+                localStorage.setItem('crm_whatsapp_templates', JSON.stringify(importedData.whatsappTemplates));
+              }
+            } else {
+              localStorage.removeItem('crm_whatsapp_templates');
+            }
+
             await this.initDatabase();
             this.refreshCurrentView();
             alert('Database restored successfully to InsForge cloud!');
@@ -1653,6 +1761,196 @@ class CRMApp {
       event.target.value = '';
     };
     reader.readAsText(file);
+  }
+
+  /* WHATSAPP AUTOMATIONS AND TEMPLATES */
+  openWhatsappModal(leadId) {
+    const lead = this.database.leads.find(l => l.id === leadId);
+    if (!lead) return;
+
+    this.activeLeadForModal = lead;
+
+    const modal = document.getElementById('whatsapp-modal');
+    const leadNameEl = document.getElementById('whatsapp-lead-name');
+    const selectEl = document.getElementById('whatsapp-template-select');
+
+    if (!modal || !selectEl) return;
+
+    if (leadNameEl) leadNameEl.textContent = lead.name;
+
+    // Populate templates dropdown
+    selectEl.innerHTML = '';
+    if (!this.database.whatsappTemplates || this.database.whatsappTemplates.length === 0) {
+      selectEl.innerHTML = '<option value="">No templates defined</option>';
+    } else {
+      this.database.whatsappTemplates.forEach(t => {
+        const option = document.createElement('option');
+        option.value = t.id;
+        option.textContent = t.name;
+        selectEl.appendChild(option);
+      });
+    }
+
+    this.updateWhatsAppMessagePreview();
+
+    modal.classList.add('active');
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  updateWhatsAppMessagePreview() {
+    const previewEl = document.getElementById('whatsapp-message-body');
+    const selectEl = document.getElementById('whatsapp-template-select');
+    if (!previewEl || !selectEl || !this.activeLeadForModal) return;
+
+    const selectedId = selectEl.value;
+    const template = (this.database.whatsappTemplates || []).find(t => t.id === selectedId);
+
+    if (template) {
+      previewEl.value = this.compileTemplate(template.template_text, this.activeLeadForModal);
+    } else {
+      previewEl.value = '';
+    }
+  }
+
+  compileTemplate(text, lead) {
+    if (!text) return '';
+    return text
+      .replace(/{Name}/g, lead.name || '')
+      .replace(/{Phone}/g, lead.phone || '')
+      .replace(/{Campaign}/g, lead.campaign || 'N/A')
+      .replace(/{Location}/g, lead.location || 'N/A')
+      .replace(/{Budget}/g, lead.budget ? '₹' + parseFloat(lead.budget).toLocaleString('en-IN') : 'N/A');
+  }
+
+  async triggerWhatsAppMessage(autoLog = false) {
+    const lead = this.activeLeadForModal;
+    const messageText = document.getElementById('whatsapp-message-body').value;
+    if (!lead || !messageText) return;
+
+    // Clean phone number (keep only digits, and prepend 91 if it's 10 digits representing standard Indian mobile number)
+    let phoneClean = (lead.phone || '').replace(/\D/g, '');
+    if (phoneClean.length === 10) {
+      phoneClean = '91' + phoneClean; // Prepend India country code by default
+    }
+
+    if (!phoneClean) {
+      alert('This lead does not have a phone number configured!');
+      return;
+    }
+
+    const whatsappUrl = `https://wa.me/${phoneClean}?text=${encodeURIComponent(messageText)}`;
+    
+    // Open in new tab
+    window.open(whatsappUrl, '_blank');
+
+    if (autoLog) {
+      if (this.isSaving) return;
+      this.isSaving = true;
+
+      try {
+        const logId = 'hist-' + Math.random().toString(36).substr(2, 9) + '-' + Date.now();
+        const historyLogs = [
+          {
+            id: logId,
+            lead_id: lead.id,
+            timestamp: new Date().toISOString(),
+            type: 'followup',
+            note: `Sent WhatsApp follow-up: "${messageText}"`
+          }
+        ];
+
+        const { error } = await insforge.database
+          .from('history_logs')
+          .insert(historyLogs);
+
+        if (error) throw error;
+
+        await this.initDatabase();
+        this.closeAllModals();
+        this.refreshCurrentView();
+      } catch (e) {
+        console.error(e);
+        alert('Failed to log WhatsApp interaction: ' + e.message);
+      } finally {
+        this.isSaving = false;
+      }
+    } else {
+      this.closeAllModals();
+    }
+  }
+
+  async addWhatsappTemplate() {
+    const nameEl = document.getElementById('new-whatsapp-template-name');
+    const textEl = document.getElementById('new-whatsapp-template-text');
+    if (!nameEl || !textEl) return;
+
+    const name = nameEl.value.trim();
+    const text = textEl.value.trim();
+    if (!name || !text) return;
+
+    if (this.isSaving) return;
+    this.isSaving = true;
+
+    const newTemplate = {
+      id: 'wt-' + Date.now(),
+      name,
+      template_text: text
+    };
+
+    try {
+      const { error } = await insforge.database
+        .from('whatsapp_templates')
+        .insert([newTemplate]);
+
+      if (error) throw error;
+
+      await this.initDatabase();
+      nameEl.value = '';
+      textEl.value = '';
+      this.renderSettings();
+      if (window.lucide) window.lucide.createIcons();
+    } catch (e) {
+      console.warn('Postgres write failed, saving to local storage fallback:', e.message);
+      this.database.whatsappTemplates = this.database.whatsappTemplates || [];
+      this.database.whatsappTemplates.push(newTemplate);
+      localStorage.setItem('crm_whatsapp_templates', JSON.stringify(this.database.whatsappTemplates));
+      nameEl.value = '';
+      textEl.value = '';
+      this.renderSettings();
+      if (window.lucide) window.lucide.createIcons();
+    } finally {
+      this.isSaving = false;
+    }
+  }
+
+  async deleteWhatsappTemplate(templateId) {
+    if (confirm('Are you sure you want to delete this WhatsApp template?')) {
+      if (this.isSaving) return;
+      this.isSaving = true;
+
+      try {
+        const { error } = await insforge.database
+          .from('whatsapp_templates')
+          .delete()
+          .eq('id', templateId);
+
+        if (error) throw error;
+
+        await this.initDatabase();
+        this.renderSettings();
+        if (window.lucide) window.lucide.createIcons();
+      } catch (e) {
+        console.warn('Postgres delete failed, deleting from local storage fallback:', e.message);
+        this.database.whatsappTemplates = (this.database.whatsappTemplates || []).filter(t => t.id !== templateId);
+        localStorage.setItem('crm_whatsapp_templates', JSON.stringify(this.database.whatsappTemplates));
+        this.renderSettings();
+        if (window.lucide) window.lucide.createIcons();
+      } finally {
+        setTimeout(() => {
+          this.isSaving = false;
+        }, 300);
+      }
+    }
   }
 
   // General helpers

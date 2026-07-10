@@ -43,3 +43,10 @@ CREATE TABLE IF NOT EXISTS history_logs (
 CREATE INDEX IF NOT EXISTS idx_leads_status ON leads(status);
 CREATE INDEX IF NOT EXISTS idx_leads_platform ON leads(platform);
 CREATE INDEX IF NOT EXISTS idx_history_logs_lead ON history_logs(lead_id);
+
+-- Create whatsapp_templates table
+CREATE TABLE IF NOT EXISTS whatsapp_templates (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  template_text TEXT NOT NULL
+);

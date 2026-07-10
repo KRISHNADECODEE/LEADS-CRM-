@@ -295,6 +295,24 @@
         </form>
       </section>
 
+      <!-- WhatsApp Templates Manager -->
+      <section class="settings-section">
+        <h4 class="settings-section-title">WhatsApp Automation Templates</h4>
+        <p class="settings-section-description">Manage templates for sending WhatsApp quick follow-up messages. Use placeholders to dynamically merge lead details.</p>
+        
+        <div class="fields-manager-list" id="settings-whatsapp-templates-list" style="display:flex; flex-direction:column; gap:0.75rem; margin-bottom:1.5rem;">
+          <!-- Loaded dynamically -->
+        </div>
+        
+        <form class="stage-add-form" id="settings-add-whatsapp-template-form" style="display:flex; flex-direction:column; gap:0.75rem;">
+          <input class="form-input" type="text" id="new-whatsapp-template-name" placeholder="Template Label (e.g. Booking Followup)" required>
+          <textarea class="form-textarea" id="new-whatsapp-template-text" placeholder="Message text (Use {Name}, {Campaign}, {Location}, {Budget} placeholders...)" required style="height:80px;"></textarea>
+          <button class="btn-primary" type="submit" id="settings-add-whatsapp-template-btn" style="width:fit-content;">
+            <i data-lucide="plus" style="width: 14px; height: 14px;"></i> Add WhatsApp Template
+          </button>
+        </form>
+      </section>
+
       <!-- Database Backups Manager -->
       <section class="settings-section">
         <h4 class="settings-section-title">Data Backup & Recovery</h4>
@@ -443,6 +461,47 @@
         <div class="modal-footer">
           <button class="btn-secondary btn-modal-close" type="button">Cancel</button>
           <button class="btn-primary" type="submit" id="log-followup-submit-btn">Log Interaction</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- DIALOG MODAL 3: WHATSAPP SEND MODAL -->
+  <div class="modal-overlay" id="whatsapp-modal">
+    <div class="modal-container" style="max-width: 480px;">
+      <div class="modal-header">
+        <h3 class="modal-title">Send WhatsApp Follow-up: <span id="whatsapp-lead-name">Lead Name</span></h3>
+        <button class="btn-close btn-modal-close" aria-label="Close modal">
+          <i data-lucide="x" style="width: 16px; height: 16px;"></i>
+        </button>
+      </div>
+      
+      <form id="whatsapp-send-form">
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label" for="whatsapp-template-select">Select Message Template</label>
+            <select class="form-select" id="whatsapp-template-select">
+              <!-- Dynamically populated -->
+            </select>
+          </div>
+
+          <div class="form-group" style="margin-top: 1rem;">
+            <label class="form-label" for="whatsapp-message-body">Message Preview / Edit</label>
+            <textarea class="form-textarea" id="whatsapp-message-body" style="height: 140px;" placeholder="Message text..." required></textarea>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">
+              Placeholders: <code>{Name}</code>, <code>{Phone}</code>, <code>{Campaign}</code>, <code>{Location}</code>, <code>{Budget}</code>
+            </div>
+          </div>
+        </div>
+        
+        <div class="modal-footer">
+          <button class="btn-secondary btn-modal-close" type="button">Cancel</button>
+          <button class="btn-secondary" type="button" id="whatsapp-send-only-btn" style="border-color: #22c55e; color: #22c55e;">
+            <i data-lucide="send" style="width: 14px; height: 14px;"></i> Open WhatsApp Only
+          </button>
+          <button class="btn-primary" type="submit" id="whatsapp-send-log-btn" style="background-color: #22c55e; border-color: #22c55e;">
+            <i data-lucide="check-circle" style="width: 14px; height: 14px;"></i> Send & Log
+          </button>
         </div>
       </form>
     </div>

@@ -756,6 +756,12 @@ body {
   background-color: #fef2f2;
 }
 
+.btn-icon.whatsapp-btn:hover {
+  color: #22c55e;
+  border-color: #dcfce7;
+  background-color: #f0fdf4;
+}
+
 /* Modals System styles */
 .modal-overlay {
   position: fixed;
